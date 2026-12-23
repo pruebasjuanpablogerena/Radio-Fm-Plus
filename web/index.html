@@ -1,0 +1,65 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Radio Fm Plus</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#535da4">
+<style>
+:root{--bg:#edeef0;--c:#fff;--t:#222;--s:#6b6b6b;--b:#535da4}
+[data-d]{--bg:#101218;--c:#1c1f29;--t:#eceef5;--s:#9aa0b4;--b:#252a4a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:16px -apple-system,sans-serif;padding-bottom:110px}
+header{position:sticky;top:0;background:var(--b);color:#fff;padding:env(safe-area-inset-top) 10px 0;z-index:2}
+button,select,input{font:inherit;border:0;background:none;color:inherit}
+.r{display:flex;align-items:center;gap:8px}input{flex:1;min-width:0;background:#fff3;border-radius:12px;padding:10px;margin:8px 0}input::placeholder{color:#fffb}
+nav{display:flex}nav button{flex:1;padding:12px 0;border-bottom:3px solid transparent;opacity:.7;font-size:13px}nav .on{opacity:1;border-color:#fff}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px;padding:10px}
+.g{grid-template-columns:repeat(auto-fill,minmax(105px,1fr))}
+.card{background:var(--c);border-radius:14px;padding:12px;display:flex;align-items:center;gap:12px;cursor:pointer;min-width:0}
+.g .card{flex-direction:column;text-align:center;gap:6px}.g small{display:none}
+.lg{width:52px;height:52px;flex:none;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;overflow:hidden;position:relative}
+.lg img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff}
+.n{flex:1;min-width:0;overflow-wrap:anywhere}small{display:block;color:var(--s)}.h{font-size:24px;color:#dc5f57;padding:4px}
+footer{position:fixed;bottom:0;left:0;right:0;background:var(--b);color:#fff;padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center}
+footer button{font-size:22px;width:44px;height:44px;border-radius:50%;background:#fff3;flex:none}footer small{color:#dde}
+</style>
+<header><div class="r"><input id="q" placeholder="Buscar emisora o ciudad" aria-label="Buscar"><button id="vista" aria-label="Lista o cuadrícula">▦</button><button id="tema" aria-label="Modo oscuro">◐</button><select id="tm" aria-label="Apagado automático"><option value="0">☾</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">60 min</option></select></div>
+<nav><button>DESTACADAS</button><button>LOCALES</button><button>FAVORITAS</button></nav></header>
+<main id="m"></main>
+<footer><div class="n"><b id="now">Elige una emisora</b><small id="st">Detenido</small></div><button id="prev" aria-label="Anterior">⏮</button><button id="pp" aria-label="Reproducir">▶</button><button id="next" aria-label="Siguiente">⏭</button></footer>
+<audio id="a"></audio>
+<script>
+const $=i=>document.getElementById(i),a=$('a'),D=["acuario","alerta","blu radio","besame","candela","caracol radio","el sol","la fm","la kalle","la mega","los 40","mix","olimpica","radio 1","radio nacional","tropicana","vibra","w radio"];
+const norm=s=>(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const load=(k,d)=>{try{return JSON.parse(localStorage[k])??d}catch(e){return d}},save=(k,v)=>{try{localStorage[k]=JSON.stringify(v)}catch(e){}};
+let all=[],fav=new Set(load('fav',[])),tab=0,dep=null,max=150,cur=null,logos={},off=0,intento=0;
+const last=()=>cur||all.find(x=>x.s===load('last',''));
+const favs=()=>all.filter(x=>fav.has(x.s)).sort((x,y)=>x.n.localeCompare(y.n));
+function el(tag,cls,txt){const e=document.createElement(tag);e.className=cls||'';if(txt!=null)e.textContent=txt;return e}
+function logo(x){const h=[...x.n].reduce((s,c)=>s+c.charCodeAt(0),0)%360,d=el('div','lg',x.n.slice(0,2).toUpperCase());d.style.background=`hsl(${h} 55% 45%)`;
+ let u=logos[x.s]||logos[norm(x.n)];const w=x.w||'';
+ if(!u&&w.startsWith('http')&&!/zeno|onlineradiobox|facebook|google|rcnradio|asenred|streaminghd|colombia\.com\//.test(w))u='https://www.google.com/s2/favicons?sz=128&domain_url='+encodeURIComponent(w);
+ if(u){const i=el('img');i.loading='lazy';i.alt='';i.onload=()=>{if(i.naturalWidth<32)i.remove()};i.onerror=()=>i.remove();i.src=u.replace(/^http:/,'https:');d.append(i)}return d}
+function card(x){const c=el('div','card'),n=el('div','n',x.n),h=el('button','h',fav.has(x.s)?'♥':'♡');n.append(el('small','',x.i));h.setAttribute('aria-label','Favorita');
+ h.onclick=e=>{e.stopPropagation();fav.has(x.s)?fav.delete(x.s):fav.add(x.s);save('fav',[...fav]);draw()};c.onclick=()=>play(x);c.append(logo(x),n,h);return c}
+function draw(){const t=norm($('q').value).trim(),m=$('m');m.replaceChildren();[...document.querySelectorAll('nav button')].forEach((b,i)=>b.className=i===tab?'on':'');
+ if(!t&&tab===1&&!dep){const d={};all.forEach(x=>d[x.d]=(d[x.d]||0)+1);Object.keys(d).sort().forEach(k=>{const c=el('div','card'),n=el('div','n',k);n.append(el('small','',d[k]+' emisoras'));c.append(n);c.onclick=()=>{dep=k;max=150;draw();scrollTo(0,0)};m.append(c)});return}
+ let l=t?all.filter(x=>t.split(' ').every(w=>x.k.includes(w))):tab===2?favs():tab===1?all.filter(x=>x.d===dep):D.map(d=>{const f=all.filter(x=>norm(x.n)===d||norm(x.n).startsWith(d+' '));return f.find(x=>x.d.startsWith('BOGOT'))||f[0]}).filter(Boolean);
+ l.slice(0,max).forEach(x=>m.append(card(x)));if(l.length>max){const b=el('button','card','Ver más');b.onclick=()=>{max+=150;draw()};m.append(b)}if(!l.length)m.append(el('div','card','No hay emisoras aquí'))}
+function estado(s){$('st').textContent=s;$('pp').textContent=a.paused?'▶':'■'}
+function start(u){a.src=u;a.play().catch(e=>{if(e.name==='NotAllowedError')estado('Toca ▶ para escuchar')})}
+function play(x){cur=x;intento=0;save('last',x.s);$('now').textContent=x.n;estado('Conectando…');
+ if('mediaSession'in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:x.n,artist:'Radio Fm Plus',artwork:[{src:'icon.png',sizes:'512x512'}]});
+ const u=x.s.replace(/^http:/,'https:');
+ if(x.t||/\.(pls|m3u)(\?|$)/.test(u))fetch(u).then(r=>r.text()).then(s=>{if(cur===x){const f=s.replace(/\\\//g,'/').match(/https?:\/\/[^\s"'<>]+/);start(f?f[0].replace(/^http:/,'https:'):u)}}).catch(()=>start(u));else start(u)}
+function stop(){a.pause();a.removeAttribute('src');a.load();estado('Detenido')}
+function toggle(){if(!a.paused)stop();else{const x=last();if(x)play(x)}}
+function jump(p){const f=favs();if(!f.length){estado('Marca favoritas para cambiar');return}const i=f.findIndex(x=>x.s===last()?.s);play(f[i<0?0:(i+p+f.length)%f.length])}
+a.onplaying=()=>estado('🔴 En vivo');a.onwaiting=()=>estado('Cargando…');a.onpause=()=>estado('Detenido');
+a.onerror=()=>{if(!a.getAttribute('src'))return;if(!intento++&&!a.src.endsWith('/;'))start(a.src.replace(/\/$/,'')+'/;');else estado('No se pudo reproducir en iPhone')};
+a.ontimeupdate=()=>{if(off&&Date.now()>off){off=0;$('tm').value=0;stop()}};
+$('pp').onclick=toggle;$('next').onclick=()=>jump(1);$('prev').onclick=()=>jump(-1);
+if('mediaSession'in navigator)for(const[k,f]of[['play',()=>{const x=last();if(x)play(x)}],['pause',stop],['nexttrack',()=>jump(1)],['previoustrack',()=>jump(-1)]])navigator.mediaSession.setActionHandler(k,f);
+$('tm').onchange=e=>off=+e.target.value?Date.now()+e.target.value*60000:0;
+$('q').oninput=()=>{max=150;draw()};document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{tab=i;dep=null;max=150;$('q').value='';draw()});
+const tema=d=>{document.documentElement.toggleAttribute('data-d',d);save('dark',d)};tema(load('dark',matchMedia('(prefers-color-scheme:dark)').matches));
+$('tema').onclick=()=>tema(!document.documentElement.hasAttribute('data-d'));
+$('vista').onclick=()=>{save('grid',$('m').classList.toggle('g'))};$('m').classList.toggle('g',load('grid',false));
+fetch('emisoras.json').then(r=>r.json()).then(j=>{all=j.map(x=>({...x,k:norm(x.n+' '+x.i+' '+x.d)}));const x=last();if(x)$('now').textContent=x.n;draw();
+ fetch('https://all.api.radio-browser.info/json/stations/bycountrycodeexact/CO').then(r=>r.json()).then(l=>{l.forEach(s=>{if(s.favicon){logos[s.url]=logos[s.url_resolved]=logos[norm(s.name)]=s.favicon}});draw()}).catch(()=>{})}).catch(()=>$('now').textContent='No se pudo cargar la lista');
+</script>
